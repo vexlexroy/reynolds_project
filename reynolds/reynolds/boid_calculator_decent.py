@@ -103,7 +103,7 @@ class BoidCalculator_decent(Node):
         dx = -(obstacle.x - pose.x)
         dy = -(obstacle.y - pose.y)
         dist = np.sqrt(dx**2 + dy**2)
-        Fr = np.array([dx/dist**4, dy/dist**4])
+        Fr = np.array([dx/dist**2, dy/dist**2])
         return Fr + np.array([-Fr[1],Fr[0]])*kt
 
     def get_goal_vector(self, pose, goalpose:Point):

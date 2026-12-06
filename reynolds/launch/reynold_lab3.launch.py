@@ -43,7 +43,7 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'id' : i,
-                'coefs': [0.8, 0.1, 0.1, 0.8, 0.3], # sep, al, coh, obst, goal
+                'coefs': [1.5, 0.2, 1.5, 0.5, 0.4], # sep, al, coh, obst, goal
                 'mass': 13.5,
                 'is_turning': turning,
                 'max_linear': 0.1, # +- max in sliding mode
@@ -68,7 +68,7 @@ def generate_launch_description():
             parameters=[{
                 'spheroID' : ids,
                 'fov' : 360.0,
-                'max_distance' : 3.0,
+                'max_distance' : 2.0,
                 'is_turning': turning,
             }],
             remappings=[
