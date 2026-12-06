@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
+from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy, HistoryPolicy
 from my_robot_msgs.msg import GoalPoint
 from geometry_msgs.msg import Point
 from nav_msgs.msg import OccupancyGrid, Odometry
@@ -28,13 +28,19 @@ class GoalPointSelector(Node):
         self.path_sub = self.create_subscription(Odometry, '/robot_avg/odom',self.moved, 10)
         self.path:list[list[float]]=[]
         self.time = 0.0
+        
         map_qos = QoSProfile(
-            depth=1,
-            durability=DurabilityPolicy.TRANSIENT_LOCAL,
             reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=1
         )
         self.get_map = self.create_subscription(
-            OccupancyGrid, '/map', self.map_update, map_qos)
+            OccupancyGrid,
+            '/map',
+            self.map_update,
+            map_qos
+        )
     
     
     def moved(self, msg:Odometry):
