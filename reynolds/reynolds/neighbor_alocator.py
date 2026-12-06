@@ -266,7 +266,7 @@ class NeighborAlocator(Node):
         )
 
         # Cells considered occupied
-        occupied_y, occupied_x = np.where(grid >= 50)
+        occupied_y, occupied_x = np.where(grid > 50)
 
         resolution = msg.info.resolution
         origin_x = msg.info.origin.position.x

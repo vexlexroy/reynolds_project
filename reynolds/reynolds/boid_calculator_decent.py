@@ -44,7 +44,8 @@ class BoidCalculator_decent(Node):
         self.declare_parameter('turn_rate', 30.0)
         self.turn_rate:float = self.get_parameter('turn_rate').value # type: ignore
 
-
+        self.declare_parameter('pririty', ['sep/obs','coh','ali','goal']) 
+        self.prio:list[str] = self.get_parameter('pririty').value # type: ignore
 
         #sub for neighboring robot data
         self.odoms = self.create_subscription(
@@ -185,11 +186,25 @@ class BoidCalculator_decent(Node):
             goal_vector = self.get_goal_vector(mypose, goalpose=goal)
 
         # combine the three vectors with their respective coefficients
-        boid_vector = (self.coefs[0] * separation +
-                        self.coefs[1] * alignment +
-                        self.coefs[2] * cohesion +
-                        self.coefs[3] * obstical_vector +
-                        self.coefs[4] * goal_vector)
+        max_force = self.max_acceleration*self.mass
+        boid_vectors = {'sep/obs':self.coefs[0] * separation + self.coefs[3] * obstical_vector,
+                        'ali':self.coefs[1] * alignment,
+                        'coh':self.coefs[2] * cohesion,
+                        'goal':self.coefs[4] * goal_vector}
+        boid_vector = np.array([0.0, 0.0])
+        remaining_force = max_force
+
+        for i in self.prio:
+            vector = boid_vectors[i]
+            magnitude = np.linalg.norm(vector)
+            if magnitude == 0:
+                continue
+            if magnitude >= remaining_force:
+                boid_vector += vector / magnitude * remaining_force
+                break
+            boid_vector += vector
+            remaining_force -= magnitude
+        
 
         # Rotate into robot system
         R = np.array([

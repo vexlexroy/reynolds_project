@@ -79,6 +79,16 @@ class GoalPointSelector(Node):
         self.fig, self.ax = plt.subplots()
         self.ax.imshow(img, cmap='gray', vmin=0, vmax=1, origin='lower',
                        extent=[ox, ox + w * res, oy, oy + h * res])
+        
+        
+        xmin = ox
+        xmax = ox + w * res
+        ymin = oy
+        ymax = oy + h * res
+        margin = 1.0
+        self.ax.set_xlim(xmin - margin, xmax + margin)
+        self.ax.set_ylim(ymin - margin, ymax + margin)
+                
         self.marker, = self.ax.plot([], [], 'r*', markersize=5)
         self.path_line, = self.ax.plot([], [], 'b-', linewidth=1.5)
         self.ax.set_aspect('equal')

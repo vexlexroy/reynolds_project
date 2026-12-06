@@ -31,7 +31,7 @@ def generate_launch_description():
     
     perspective = os.path.join(get_package_share_directory('reynolds'), 'launch', 'boid_speed_lab2.perspective')
     
-    ids = range(1,2) # num of robots
+    ids = range(0,4) # num of robots
     turning = False # if it uses turning logic
     
     
@@ -43,19 +43,20 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'id' : i,
-                'coefs': [5.4, 0.3, 5.4, 0.5, 1.5], # sep, al, coh, obst, goal
-                'mass': 7.5,
+                'coefs': [0.8, 0.1, 0.1, 0.8, 0.3], # sep, al, coh, obst, goal
+                'mass': 13.5,
                 'is_turning': turning,
                 'max_linear': 0.1, # +- max in sliding mode
                 'min_linear': 0.0, # only in turning mode
-                'max_acceleration' : 0.3, 
+                'max_acceleration' : 0.5, 
                 'max_angular': 1.5*3.14,
                 'turn_rate' : 3.5, # not in use??
+                'pririty': ['sep/obs','coh','ali','goal'],
             }],
             remappings=[
-                (f'robot_{i}/neigbors', f'/herover_{i}/neighbors'), # /cf_{i}/neighbors | /herover_{i}/neighbors |
-                (f'robot_{i}/odom', f'herover_{i}/odom'), # /cf_{i}/odom | /herover_{i}/odom |
-                (f'robot_{i}/cmd_vel', f'/herover_{i}/cmd_vel'),   # /cf_{i}/cmd_velocity_world | /herover_{i}/cmd_vel |
+                (f'robot_{i}/neigbors', f'/herover_{i+1}/neighbors'), # /cf_{i}/neighbors | /herover_{i}/neighbors |
+                (f'robot_{i}/odom', f'herover_{i+1}/odom'), # /cf_{i}/odom | /herover_{i}/odom |
+                (f'robot_{i}/cmd_vel', f'/herover_{i+1}/cmd_vel'),   # /cf_{i}/cmd_velocity_world | /herover_{i}/cmd_vel |
             ]
         ) for i in ids],
         
@@ -66,15 +67,15 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'spheroID' : ids,
-                'fov' : 250.0,
+                'fov' : 360.0,
                 'max_distance' : 3.0,
                 'is_turning': turning,
             }],
             remappings=[
-                (f'robot_{i}/neigbors', f'/herover_{i}/neighbors') # /cf_{i}/neighbors | /herover_{i}/neighbors |
+                (f'robot_{i}/neigbors', f'/herover_{i+1}/neighbors') # /cf_{i}/neighbors | /herover_{i}/neighbors |
                 for i in ids
             ] + [
-                (f'robot_{i}/odom', f'/herover_{i}/odom') # /cf_{i}/odom | /herover_{i}/odom |
+                (f'robot_{i}/odom', f'/herover_{i+1}/odom') # /cf_{i}/odom | /herover_{i}/odom |
                 for i in ids
             ] + [
                 ('/robot_avg/odom', '/robot_avg/odom'),
@@ -84,7 +85,7 @@ def generate_launch_description():
                 ('robot_avg/acc', 'robot_avg/acc'),
                 ('robot_avg/twist', 'robot_avg/twist'),
                 ('robot_avg/eta','robot_avg/eta'),
-                ('/map','/map'),
+                ('/map','/projected_map'),
             ]
         ),
         
@@ -97,7 +98,7 @@ def generate_launch_description():
                 'path_l': 60, # controls how long does it save path for for plot
             }],
             remappings =[
-                ('/map','/map')
+                ('/map','/projected_map')
             ]
         ),
         
