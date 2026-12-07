@@ -49,7 +49,7 @@ def generate_launch_description():
                 'max_linear': 0.1, # +- max in sliding mode
                 'min_linear': 0.0, # only in turning mode
                 'max_acceleration' : 0.5, 
-                'max_angular': 1.5*3.14,
+                'max_angular': 0.7*3.14,
                 'turn_rate' : 3.5, # not in use??
                 'pririty': ['sep/obs','coh','ali','goal'],
             }],
