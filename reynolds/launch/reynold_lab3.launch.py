@@ -29,7 +29,7 @@ def generate_launch_description():
     #         'stage.launch.py'
     # )
     
-    perspective = os.path.join(get_package_share_directory('reynolds'), 'launch', 'boid_speed_lab2.perspective')
+    perspective = os.path.join(get_package_share_directory('reynolds'), 'launch', 'boid_speed_lab3.perspective')
     
     ids = range(0,4) # num of robots
     turning = False # if it uses turning logic
@@ -43,7 +43,7 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'id' : i,
-                'coefs': [1.5, 0.2, 1.5, 0.5, 0.4], # sep, al, coh, obst, goal
+                'coefs': [1.5, 0.2, 1.5, 1.0, 0.4], # sep, al, coh, obst, goal
                 'mass': 13.5,
                 'is_turning': turning,
                 'max_linear': 0.1, # +- max in sliding mode
@@ -68,7 +68,7 @@ def generate_launch_description():
             parameters=[{
                 'spheroID' : ids,
                 'fov' : 360.0,
-                'max_distance' : 2.0,
+                'max_distance' : 1.5,
                 'is_turning': turning,
             }],
             remappings=[
@@ -106,10 +106,10 @@ def generate_launch_description():
         #             PythonLaunchDescriptionSource(robots_launch)
         #         ),
         
-        # Node(
-        #     package='rqt_gui',
-        #     executable='rqt_gui',
-        #     name='rqt',
-        #     arguments=['--perspective-file', perspective],
-        # )
+        Node(
+            package='rqt_gui',
+            executable='rqt_gui',
+            name='rqt',
+            arguments=['--perspective-file', perspective],
+        )
     ])
