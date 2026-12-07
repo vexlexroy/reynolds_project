@@ -219,13 +219,13 @@ class BoidCalculator_decent(Node):
             heading_error = np.arctan2(boid_vector[1], boid_vector[0])
             # kp = self.turn_rate
             
-            # angular_speed = np.sin(heading_error/2)*self.max_angular
-            # new_ang = angular_speed
+            angular_speed = np.sin(heading_error/2)*self.max_angular
+            new_ang = angular_speed
 
             #smoot TODO: doesent realy work
-            angular_speed = np.sin(heading_error/2)*self.max_angular
-            new_ang_acc = angular_speed - current_angular
-            new_ang = current_angular + new_ang_acc*deltaT
+            # angular_speed = np.sin(heading_error/2)*self.max_angular
+            # new_ang_acc = angular_speed - current_angular
+            # new_ang = current_angular + new_ang_acc*deltaT
 
             # speed my model
             # alignment_factor = max(0.0, np.cos(heading_error))

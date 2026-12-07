@@ -68,7 +68,7 @@ def generate_launch_description():
             parameters=[{
                 'spheroID' : ids,
                 'fov' : 360.0,
-                'max_distance' : 1.5,
+                'max_distance' : 0.9,
                 'is_turning': turning,
             }],
             remappings=[

@@ -1,0 +1,29 @@
+{
+  "bag": "/root/ros2_ws/reynolds_0.5_separate_5_align_5_cohesion_0.5_radius.bag",
+  "duration_s": 16.63,
+  "robots_in_bag": 10,
+  "accelerations_logged_for": [
+    0,
+    1
+  ],
+  "parameters": {
+    "num_robots": 10,
+    "FOV": 360.0,
+    "neighbour_radius": 0.5,
+    "weights": [
+      0.5,
+      5.0,
+      5.0
+    ]
+  },
+  "explicitly_set": [
+    "FOV",
+    "neighbour_radius",
+    "num_robots",
+    "weights"
+  ],
+  "source": "command line (--cmd)",
+  "assumed_not_recorded": false,
+  "command": "ros2 run reynolds_rules reynolds_node --ros-args -p num_robots:=10 -p neighbour_radius:=0.5 -p FOV:=360.0 -p weights:=\"[0.5,5.0,5.0]\"",
+  "note": ""
+}
