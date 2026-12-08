@@ -70,7 +70,7 @@ class BoidCalculator_decent(Node):
             dist = np.sqrt(dx**2 + dy**2)
             total_vector = total_vector + np.array([dx/dist**2, dy/dist**2]) # in global frame
         Fr = total_vector/max(len(neighborhoodIDs),1)
-        kt = -0.5
+        kt = -0.2
         return Fr + np.array([-Fr[1],Fr[0]])*kt
 
     def alignment_vector(self, neighborhoodIDs:list[int]):
@@ -99,7 +99,7 @@ class BoidCalculator_decent(Node):
 
 
     def get_obstacle_vector(self, pose, obstacle:Point):
-        kt = 0.5
+        kt = 0.2
         dx = -(obstacle.x - pose.x)
         dy = -(obstacle.y - pose.y)
         dist = np.sqrt(dx**2 + dy**2)
@@ -153,7 +153,6 @@ class BoidCalculator_decent(Node):
                     update.angular.z = 0.0
                 self.newboid.publish(update)
         self.last_time = time
-
         return
 
 
@@ -173,9 +172,9 @@ class BoidCalculator_decent(Node):
         separation = self.separation_vector(mypose, neighborhoodIDs)
         alignment = self.alignment_vector(neighborhoodIDs)
         cohesion = self.cohesion_vector(mypose, neighborhoodIDs)
-
         obstical_vector = np.array([0.0, 0.0])
         goal_vector = np.array([0.0, 0.0])
+        
         if obstacle is not None:
             # self.get_logger().info(
             # f"obsticle: {obstacle} <"
@@ -191,10 +190,10 @@ class BoidCalculator_decent(Node):
                         'ali':self.coefs[1] * alignment,
                         'coh':self.coefs[2] * cohesion,
                         'goal':self.coefs[4] * goal_vector}
+        # priority vectors
         boid_vector = np.array([0.0, 0.0])
         remaining_force = max_force
-
-        for i in self.prio:
+        for i in self.prio: # priority list
             vector = boid_vectors[i]
             magnitude = np.linalg.norm(vector)
             if magnitude == 0:
@@ -257,7 +256,8 @@ class BoidCalculator_decent(Node):
             acc = min(self.max_acceleration, acc) 
             
             #speed calculation
-            new_speed_vector = current_speed + (boid_vector / force) * acc * deltaT # new linear speed vector
+            direction = boid_vector / force
+            new_speed_vector = current_speed + direction * acc * deltaT # new linear speed vector
             new_norm = np.linalg.norm(new_speed_vector)
             if new_norm < 1e-9: # small speed
                 return np.array([0.0, 0.0])

@@ -11,6 +11,9 @@
 #include <vector>
 #include <string>
 #include <limits>
+#include <queue>
+#include <functional>
+#include <cmath>
 
 /*
     ros2 topic pub /robot_0/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.6, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}"
@@ -30,6 +33,9 @@ public:
         declare_parameter<double>("max_acceleration", 1.0);
         declare_parameter<double>("max_velocity", 1.0);
         declare_parameter<double>("R", 3.0);
+        declare_parameter<double>("clearance", 0.5);
+        declare_parameter<double>("clearance_penalty", 5.0);
+        declare_parameter<double>("lookahead", 0.5);
 
         get_parameter("num_robots", num_robots_);
         get_parameter("FOV", FOV_);
@@ -38,6 +44,9 @@ public:
         get_parameter("max_acceleration", max_acceleration_);
         get_parameter("max_velocity", max_velocity_);
         get_parameter("R", R_);
+        get_parameter("clearance", clearance_);
+        get_parameter("clearance_penalty", clearance_penalty_);
+        get_parameter("lookahead", lookahead_);
 
         odometry_subscriptions_.reserve(num_robots_);
         velocity_publishers_.reserve(num_robots_);
@@ -49,8 +58,8 @@ public:
         for (int i = 0; i < num_robots_; i++)
         {
 
-            std::string odometry_topic = "/herover_" + std::to_string(i+1) + "/odom";
-            std::string velocity_topic = "/herover_" + std::to_string(i+1) + "/cmd_vel";
+            std::string odometry_topic = "/robot_" + std::to_string(i) + "/odom";
+            std::string velocity_topic = "/robot_" + std::to_string(i) + "/cmd_vel";
 
             velocity_publishers_.push_back(
                 this->create_publisher<geometry_msgs::msg::Twist>(velocity_topic, 10)
@@ -172,20 +181,36 @@ public:
 
 
             // navigation
+            // Smjer prema cilju uzima se iz navigacijskog polja (najkraci put oko
+            // prepreka). Ako polje nije dostupno, robot ide ravno prema cilju.
+            Eigen::Vector2d nav_dir{0.0, 0.0};
             if (has_goal_)
             {
                 Eigen::Vector2d robot_pose{positions_[i].position.x, positions_[i].position.y};
+                Eigen::Vector2d robot_vel{velocities_[i].linear.x, velocities_[i].linear.y};
 
-                Eigen::Vector2d robot_to_goal_vec = goal_pose_ - robot_pose;
-                double distance_to_goal = robot_to_goal_vec.norm();
+                double distance_to_goal = (goal_pose_ - robot_pose).norm();
+                Eigen::Vector2d target = goal_pose_;
 
-                if (!(distance_to_goal < 1e-5 || std::isnan(distance_to_goal)))
+                if (has_field_)
                 {
+                    double path_distance = 0.0;
+                    if (field_target(robot_pose, target, path_distance))
+                        distance_to_goal = path_distance;
+                }
+
+                Eigen::Vector2d to_target = target - robot_pose;
+                double to_target_norm = to_target.norm();
+
+                if (to_target_norm > 1e-5 && !std::isnan(to_target_norm))
+                {
+                    nav_dir = to_target / to_target_norm;
                     double desired_velocity_magnitude = max_velocity_ * std::min(1.0, distance_to_goal / R_);
-                    auto desired_velocity = desired_velocity_magnitude * robot_to_goal_vec / distance_to_goal;
-                    
-                    navigation_accel = desired_velocity - Eigen::Vector2d{velocities_[i].linear.x, velocities_[i].linear.y};
-                    navigation_accel *= weights_[3];
+                    navigation_accel = weights_[3] * (desired_velocity_magnitude * nav_dir - robot_vel);
+                }
+                else
+                {
+                    navigation_accel = -weights_[3] * robot_vel;
                 }
             }
 
@@ -222,17 +247,21 @@ public:
                         }
                     }
                 }
-                
+
                 if (closest_distance < 1.0)
                 {
-                    const Eigen::Vector2d n = (robot_pose - closest_point).normalized(); 
-                    obstacle_avoidance_accel = weights_[4] * (1.0 - closest_distance) * (n.normalized());
+                    const Eigen::Vector2d n = (robot_pose - closest_point).normalized();
+                    Eigen::Vector2d t{-n.y(), n.x()};
+                    // tangencijalna komponenta usmjerena je u smjeru kretanja prema cilju
+                    if (nav_dir.norm() > 0.0 && t.dot(nav_dir) < 0.0)
+                        t = -t;
+                    obstacle_avoidance_accel = weights_[4] * (1.0 - closest_distance) * (n + t);
                 }
             }
 
 
             Eigen::Vector2d total_accel = separation_accel + alignment_accel + cohesion_accel + navigation_accel + obstacle_avoidance_accel;
-            if (total_accel.norm() > max_acceleration_) 
+            if (total_accel.norm() > max_acceleration_)
                 total_accel *= max_acceleration_ / total_accel.norm();
             
             Eigen::Vector2d velocity_command(
@@ -241,7 +270,7 @@ public:
             );
 
             if (velocity_command.norm() > max_velocity_)
-                velocity_command *= max_velocity_ /   velocity_command.norm();
+                velocity_command *= max_velocity_ / velocity_command.norm();
 
             commanded_velocities_[i].linear.x = velocity_command.x();
             commanded_velocities_[i].linear.y = velocity_command.y();
@@ -287,8 +316,13 @@ public:
     {
         RCLCPP_INFO(get_logger(), "Received goal pose");
         
-        goal_pose_ = Eigen::Vector2d(msg->pose.position.x, msg->pose.position.y);
+        Eigen::Vector2d new_goal(msg->pose.position.x, msg->pose.position.y);
+        if (has_goal_ && has_field_ && (new_goal - goal_pose_).norm() < 1e-3)
+            return;
+
+        goal_pose_ = new_goal;
         has_goal_ = true;
+        compute_navigation_field();
     }
 
     void map_callback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
@@ -314,6 +348,150 @@ public:
                 occupancy_map_(y, x) = msg->data[index] == 100;
             }
         }
+
+        if (has_goal_)
+            compute_navigation_field();
+    }
+
+    // Navigacijsko polje: za svaku slobodnu celiju mape duljina najkraceg puta
+    // do cilja oko prepreka (Dijkstra). Celije blizu prepreka imaju vecu cijenu,
+    // pa put drzi razmak od zidova.
+    void compute_navigation_field()
+    {
+        has_field_ = false;
+        if (!has_map_ || !has_goal_)
+            return;
+
+        const int W = map_width_;
+        const int H = map_height_;
+        const int N = W * H;
+        const double INF = std::numeric_limits<double>::infinity();
+        static const int DR[8] = {-1, -1, -1, 0, 0, 1, 1, 1};
+        static const int DC[8] = {-1, 0, 1, -1, 1, -1, 0, 1};
+
+        using QE = std::pair<double, int>;
+
+        // 1) udaljenost svake celije od najblize prepreke (do 'clearance')
+        std::vector<double> clear(N, INF);
+        std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+        for (int r = 0; r < H; ++r)
+            for (int c = 0; c < W; ++c)
+                if (occupancy_map_(r, c))
+                {
+                    clear[r * W + c] = 0.0;
+                    pq.push({0.0, r * W + c});
+                }
+
+        while (!pq.empty())
+        {
+            auto [d, idx] = pq.top();
+            pq.pop();
+            if (d > clear[idx] || d > clearance_)
+                continue;
+            int r = idx / W, c = idx % W;
+            for (int k = 0; k < 8; ++k)
+            {
+                int nr = r + DR[k], nc = c + DC[k];
+                if (nr < 0 || nr >= H || nc < 0 || nc >= W)
+                    continue;
+                double step = map_resolution_ * ((DR[k] != 0 && DC[k] != 0) ? M_SQRT2 : 1.0);
+                int ni = nr * W + nc;
+                if (d + step < clear[ni])
+                {
+                    clear[ni] = d + step;
+                    pq.push({clear[ni], ni});
+                }
+            }
+        }
+
+        // 2) duljina puta do cilja
+        goal_col_ = static_cast<int>(std::floor((goal_pose_.x() - map_origin_x_) / map_resolution_));
+        goal_row_ = static_cast<int>(std::floor((goal_pose_.y() - map_origin_y_) / map_resolution_));
+        if (goal_row_ < 0 || goal_row_ >= H || goal_col_ < 0 || goal_col_ >= W)
+        {
+            RCLCPP_WARN(get_logger(), "Goal is outside the map, using straight-line navigation.");
+            return;
+        }
+
+        field_.assign(N, INF);
+        int g = goal_row_ * W + goal_col_;
+        field_[g] = 0.0;
+        pq.push({0.0, g});
+
+        while (!pq.empty())
+        {
+            auto [d, idx] = pq.top();
+            pq.pop();
+            if (d > field_[idx])
+                continue;
+            int r = idx / W, c = idx % W;
+            for (int k = 0; k < 8; ++k)
+            {
+                int nr = r + DR[k], nc = c + DC[k];
+                if (nr < 0 || nr >= H || nc < 0 || nc >= W)
+                    continue;
+                if (occupancy_map_(nr, nc))
+                    continue;
+                int ni = nr * W + nc;
+                double step = map_resolution_ * ((DR[k] != 0 && DC[k] != 0) ? M_SQRT2 : 1.0);
+                double cl = std::min(clear[ni], clearance_);
+                double penalty = 1.0 + clearance_penalty_ * (clearance_ - cl) / clearance_;
+                double nd = d + step * penalty;
+                if (nd < field_[ni])
+                {
+                    field_[ni] = nd;
+                    pq.push({nd, ni});
+                }
+            }
+        }
+
+        has_field_ = true;
+        RCLCPP_INFO(get_logger(), "Navigation field computed.");
+    }
+
+    // Tocka na putu prema cilju udaljena oko 'lookahead' od robota.
+    bool field_target(const Eigen::Vector2d& pos, Eigen::Vector2d& target, double& path_distance)
+    {
+        const int W = map_width_;
+        const int H = map_height_;
+        int c = static_cast<int>(std::floor((pos.x() - map_origin_x_) / map_resolution_));
+        int r = static_cast<int>(std::floor((pos.y() - map_origin_y_) / map_resolution_));
+        if (r < 0 || r >= H || c < 0 || c >= W || !std::isfinite(field_[r * W + c]))
+            return false;
+
+        path_distance = field_[r * W + c];
+
+        int steps = std::max(1, static_cast<int>(std::ceil(lookahead_ / map_resolution_)));
+        for (int s = 0; s < steps; ++s)
+        {
+            int br = r, bc = c;
+            double best = field_[r * W + c];
+            for (int dr = -1; dr <= 1; ++dr)
+                for (int dc = -1; dc <= 1; ++dc)
+                {
+                    int nr = r + dr, nc = c + dc;
+                    if ((dr == 0 && dc == 0) || nr < 0 || nr >= H || nc < 0 || nc >= W)
+                        continue;
+                    double v = field_[nr * W + nc];
+                    if (v < best)
+                    {
+                        best = v;
+                        br = nr;
+                        bc = nc;
+                    }
+                }
+            if (br == r && bc == c)
+                break;
+            r = br;
+            c = bc;
+        }
+
+        if (r == goal_row_ && c == goal_col_)
+            target = goal_pose_;
+        else
+            target = Eigen::Vector2d{map_origin_x_ + (c + 0.5) * map_resolution_,
+                                     map_origin_y_ + (r + 0.5) * map_resolution_};
+        return true;
     }
 
 
@@ -348,16 +526,24 @@ private:
 
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_pose_sub_;
     Eigen::Vector2d goal_pose_;
-    bool has_goal_;
+    bool has_goal_ = false;
 
     rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr map_sub_;
-    bool has_map_;
+    bool has_map_ = false;
     int map_width_;
     int map_height_;
     double map_resolution_;
     double map_origin_x_;
     double map_origin_y_;
     Eigen::Matrix<bool, Eigen::Dynamic, Eigen::Dynamic> occupancy_map_;
+
+    double clearance_;
+    double clearance_penalty_;
+    double lookahead_;
+    std::vector<double> field_;
+    bool has_field_ = false;
+    int goal_row_ = -1;
+    int goal_col_ = -1;
 };
 
 int main(int argc, char ** argv)

@@ -31,6 +31,7 @@ class NeighborAlocator(Node):
         self.obstacles = self.obstacles = np.empty((0, 2))
         self.goal = GoalPoint()
         self.goal.active=False
+        self.path:list[Point]=[]
 
         self.odometry = [ # subscribe to all boids
             self.create_subscription(
@@ -121,6 +122,26 @@ class NeighborAlocator(Node):
         self.goal = msg
 
 
+    def my_goal_point(self, pos):
+        next = GoalPoint()
+        min_dist = 0.1
+        nearest_point = 0
+        nearest_dist = None
+        for i,x in enumerate(self.path):
+            dist = np.sqrt((x.x-pos.x)**2 + (x.x-pos.x)**2)
+            if(nearest_dist is not None or dist>nearest_dist):
+                pass
+            else:
+                nearest_dist=dist
+                nearest_point = i
+        if nearest_dist <= min_dist:
+            if i+1 == len(self.path):
+                next
+                return next
+            else:
+                return self.path[i+1]
+            
+
 
     def send_neighbors_data(self, id_subject:int, header):
         msg = OdometryArray()
@@ -141,6 +162,7 @@ class NeighborAlocator(Node):
         msg.odometries = neighbors
         msg.obstacle = obstacle
         msg.has_goal = self.goal.active # type: ignore
+        # next_point = self.my_goal_point(self.boids[id_subject]['position'])
         msg.goal = self.goal.goal
         
         self.reynodl_data_pub[id_subject].publish(msg)

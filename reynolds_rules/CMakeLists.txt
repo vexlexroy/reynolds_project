@@ -45,4 +45,8 @@ target_link_libraries(navigation_node "${cpp_typesupport_target}")
 install(TARGETS reynolds_node navigation_node
   DESTINATION lib/${PROJECT_NAME})
 
+install(DIRECTORY launch
+  DESTINATION share/${PROJECT_NAME}
+)
+
 ament_package()
