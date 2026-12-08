@@ -65,7 +65,7 @@
                   "type": "repr"
                 },
                 "topics": {
-                  "repr": "['/herover_1/odom/pose/pose/position/x', '/herover_1/pose/pose/position/x']",
+                  "repr": "'/herover_1/odom/pose/pose/position/x'",
                   "type": "repr"
                 },
                 "x_limits": {
@@ -112,7 +112,7 @@
                   "type": "repr"
                 },
                 "topics": {
-                  "repr": "['/herover_1/odom/pose/pose/position/y', '/herover_1/pose/pose/position/y']",
+                  "repr": "'/herover_1/odom/pose/pose/position/y'",
                   "type": "repr"
                 },
                 "x_limits": {
@@ -206,15 +206,15 @@
                   "type": "repr"
                 },
                 "topics": {
-                  "repr": "''",
+                  "repr": "['/herover_1/cmd_vel/linear/x', '/herover_1/cmd_vel/linear/y']",
                   "type": "repr"
                 },
                 "x_limits": {
-                  "repr": "[-1795015635.159898, -1795015575.159898]",
+                  "repr": "[34.50659108161926, 64.50659108161926]",
                   "type": "repr"
                 },
                 "y_limits": {
-                  "repr": "[-0.45, 0.45]",
+                  "repr": "[-0.15, 0.15]",
                   "type": "repr"
                 }
               },

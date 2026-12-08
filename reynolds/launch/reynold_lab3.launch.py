@@ -43,7 +43,7 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'id' : i,
-                'coefs': [1.5, 0.2, 1.5, 1.0, 0.4], # sep, al, coh, obst, goal
+                'coefs': [1.0, 1.0, 1.0, 1.0, 1.0], # sep, al, coh, obst, goal
                 'mass': 13.5,
                 'is_turning': turning,
                 'max_linear': 0.1, # +- max in sliding mode
